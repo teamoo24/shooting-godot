@@ -1,7 +1,7 @@
 # shooting-godot 開発プラン
 
 作成日: 2026-12-06（Asia/Tokyo, UTC+9）  
-最終更新: 2026-12-07 01:11（Asia/Tokyo, UTC+9）… 手順20b〜24完了。手順25（BGMの開始・停止）は未着手。これが終わると本体完成  
+最終更新: 2026-12-07 01:28（Asia/Tokyo, UTC+9）… 手順25完了。本体は完成（Phaser 版と同等の機能。BGM はゲーム中のみ）  
 対象: Phaser 版練習用縦シューティングを Godot 3.6 で作り直す  
 Phaser 版パス: `C:\Users\dripc\Documents\project\shooting`  
 Godot 版パス: `C:\Users\dripc\Documents\project\shooting-godot`
@@ -415,7 +415,7 @@ Bgm (Node)                               … スクリプト res://scripts/Bgm.g
 └── AudioStreamPlayer (AudioStreamPlayer)  … stream = res://assets/audio/bgm.mp3、Autoplay オフ（既定）
 ```
 
-`assets/audio/bgm.mp3.import` は `loop=true`。`project.godot` の Autoload は `Bgm=*res://scenes/Bgm.tscn`、`GameState=*res://scripts/GameState.gd`。メインシーンは `res://scenes/Title.tscn`。`GameState.gd` の `var score = 0` は手順22a（`d5315db`）で追加済み。BGM は手順23で `Bgm._ready` から `$AudioStreamPlayer.play()` しており、Title から鳴り続けて止まらない。手順25で Game 入場時に開始、ゲームオーバーで停止する仕様に直す。
+`assets/audio/bgm.mp3.import` は `loop=true`。`project.godot` の Autoload は `Bgm=*res://scenes/Bgm.tscn`、`GameState=*res://scripts/GameState.gd`。メインシーンは `res://scenes/Title.tscn`。`GameState.gd` の `var score = 0` は手順22a（`d5315db`）で追加済み。BGM は手順25で見直し済み: Title では鳴らず、Game 入場で `Bgm.play_bgm()`、ゲームオーバー直前に `Bgm.stop_bgm()`。`Bgm._ready` は `pass`。
 
 ### 4.3 スクリプト一覧と関数一覧（案）
 
@@ -433,20 +433,20 @@ Bgm (Node)                               … スクリプト res://scripts/Bgm.g
 | `Enemy.gd` | `_process(delta)` | **実装済み（2026-12-06 18:14）**。`position.y += speed * delta`（下方向等速、振動なし）。`position.y > 752` で `queue_free()`。`export var speed = 100.0` |
 | `Bullet.gd` | `_ready()` | ファイル上は `pass` のみ。`export var speed = 500.0` はファイル先頭に手順16で追加済み |
 | `Bullet.gd` | `_process(delta)` | **実装済み（2026-12-06 20:56）**。`position.y -= speed * delta`（上方向）、`position.y < -10` で `queue_free()`。`export var speed = 500.0` |
-| `Game.gd` | `_ready()` | **実装済み（手順15＋21b `e6afd03`）**。`randomize()`、`$SpawnTimer.connect("timeout", self, "spawn_enemy")`、`$SpawnTimer.start()`、`$Player.connect("area_entered", self, "_on_player_area_entered")`。`Bgm.play_bgm()` は手順25d で足す（未着手） |
+| `Game.gd` | `_ready()` | **実装済み（手順15＋21b `e6afd03`＋25d `fa608e8`）**。`randomize()`、`$SpawnTimer.connect("timeout", self, "spawn_enemy")`、`$SpawnTimer.start()`、`$Player.connect("area_entered", self, "_on_player_area_entered")`、`Bgm.play_bgm()` |
 | `Game.gd` | `spawn_enemy()` | **実装済み（2026-12-06 22:20、connect は 23:32）**。`instance()`、`Vector2(rand_range(16, 464), -32)`、`enemy.connect("area_entered", self, "_on_enemy_area_entered", [enemy])`、`$Enemies.add_child` |
 | `Game.gd` | `fire_bullet()` | **実装済み（2026-12-06 22:36）**。`var BulletScene = preload("res://scenes/Bullet.tscn")`、`$Player.position + Vector2(0, -16)` に生成して `$Bullets.add_child` |
 | `Game.gd` | `try_fire(delta)` | **実装済み（2026-12-06 22:36）**。`export var fire_interval = 0.15`、`var fire_cooldown = 0.0`。`fire_cooldown -= delta`、`Input.is_action_pressed("shoot")` かつ cooldown <= 0 なら `fire_bullet()` して interval を入れる（初期 cooldown 0 なので押した瞬間に1発） |
 | `Game.gd` | `scroll_background(delta)` | **実装済み（2026-12-06 22:36）**。`export var scroll_speed = 60.0`。`$Background.scroll_offset.y += scroll_speed * delta` |
 | `Game.gd` | `_process(delta)` | **実装済み（2026-12-06 22:36）**。先に `try_fire(delta)`、続けて `scroll_background(delta)`。テンプレートコメント `# Called every frame...` は `_process` の直上に移り、手順15時点の取り残しは解消した |
 | `Game.gd` | `_on_enemy_area_entered(area, enemy)` | **実装済み（2026-12-06 23:32）**。`area.get_parent() == $Bullets` なら `area` と `enemy` を `queue_free()`、`score += 100`、`update_ui()`。F5 でスコアが 100 ずつ増えることを確認済み |
-| `Game.gd` | `_on_player_area_entered(area)` | **実装済み（手順21a `7ab6716`、ライフ0の遷移は22b `a860008`）**。`area.get_parent() == $Enemies` かつ `not $Player.is_invincible()` なら敵を消し、`lives -= 1`、`update_ui()`。残ライフがあれば `$Player.start_invincible()`。0 なら `GameState.score = score` して `change_scene("res://scenes/GameOver.tscn")`。`Bgm.stop_bgm()` は手順25e で、シーン切り替えの直前に足す（未着手） |
+| `Game.gd` | `_on_player_area_entered(area)` | **実装済み（手順21a `7ab6716`、ライフ0の遷移は22b `a860008`、BGM停止は25e `2bc349d`）**。`area.get_parent() == $Enemies` かつ `not $Player.is_invincible()` なら敵を消し、`lives -= 1`、`update_ui()`。残ライフがあれば `$Player.start_invincible()`。0 なら `Bgm.stop_bgm()` のあと `GameState.score = score` して `change_scene("res://scenes/GameOver.tscn")` |
 | `Game.gd` | `update_ui()` | **実装済み（手順19の (a)）**。`var score = 0`、`var lives = 3`。`$UI/ScoreLabel.text = "Score: " + str(score)`、`$UI/LivesLabel.text = "Lives: " + str(lives)` |
 | `GameOver.gd` | `_ready()` | **実装済み（手順22c、`c348264`）**。`$ScoreLabel.text = "Score: " + str(GameState.score)` |
 | `GameOver.gd` | `_process(delta)` | **実装済み（手順22d、`f633d33`）**。`Input.is_action_just_pressed("shoot")` で `get_tree().change_scene("res://scenes/Title.tscn")` |
-| `Bgm.gd` | `_ready()` | **実装済み（手順23、`e61409b`）**。いまは `$AudioStreamPlayer.play()`。Title から鳴り、シーンを跨いでも止まらない。手順25c で本体を `pass` にする（未着手） |
-| `Bgm.gd` | `play_bgm()` | AudioStreamPlayer を再生する。**未着手（手順25a）** |
-| `Bgm.gd` | `stop_bgm()` | AudioStreamPlayer を停止する。**未着手（手順25b）** |
+| `Bgm.gd` | `_ready()` | **実装済み（手順25c、`7304a45`。以前の手順23 `e61409b` は `_ready` で `play()` していた）**。本体は `pass`。Title では鳴らさない |
+| `Bgm.gd` | `play_bgm()` | **実装済み（手順25a、`14aedd8`）**。`$AudioStreamPlayer.play()`。`_ready` の直下に置いた |
+| `Bgm.gd` | `stop_bgm()` | **実装済み（手順25b、`f360596`）**。`$AudioStreamPlayer.stop()` |
 | `GameState.gd` | スコアの保持（`var score = 0`） | **実装済み（手順22a、`d5315db`）**。Game → GameOver の受け渡しに使う |
 
 UI は最初は Game.gd の `update_ui` に置き、ファイルが膨らんだら分ける。
@@ -467,7 +467,7 @@ UI は最初は Game.gd の `update_ui` に置き、ファイルが膨らんだ�
 
 ### 5.3 BGM を Autoload にするか
 
-**決定: Autoload。** `scenes/Bgm.tscn` を Autoload 名 `Bgm` で登録する。スコア受け渡し用に `GameState` も Autoload する。手順23（`e61409b`）では `Bgm._ready` で `$AudioStreamPlayer.play()` しており、Title から鳴り続けて止まらない（重なりは無い、mp3 は `loop=true`、Autoplay オフ）。仕様を見直し、Game 入場で開始、ゲームオーバーで停止する。手順25で `play_bgm()` / `stop_bgm()` を足し、`_ready` は `pass` にする。
+**決定: Autoload。** `scenes/Bgm.tscn` を Autoload 名 `Bgm` で登録する。スコア受け渡し用に `GameState` も Autoload する。BGM はゲーム中のみ（手順25で確定）。`Bgm._ready` は `pass`。Game 入場で `Bgm.play_bgm()`、ゲームオーバーのシーン切り替え直前に `Bgm.stop_bgm()`。mp3 は `loop=true`、Autoplay オフ。手順23（`e61409b`）では `_ready` で `play()` していたが、Title から鳴り続けたためこの仕様に直した。
 
 ### 5.4 Player を KinematicBody2D にするか Area2D にするか
 
@@ -497,7 +497,7 @@ powershell -NoProfile -File "C:\Users\dripc\Documents\AI-tools\godot3-check.ps1"
 
 ### 6.2 最初のユーザー作業（シーン作成・加算ブレンド・Autoload）
 
-手順3〜9は完了（ユーザーのエディタ作業は一段落）。シーン作成の手順には、完成時のノードツリー（名前・種類・親子）をテキスト図で添える（2026-12-06 ユーザー要望）。Cline 手順12・15・17〜24は完了。次は手順25（BGM を Game 入場で開始し、ゲームオーバーで停止する）。これが終わると本体は完成。Cline はプロンプトごとに「＋ New Task」し、プロンプトへ `write_to_file は使わない` と書く。
+手順3〜9は完了（ユーザーのエディタ作業は一段落）。シーン作成の手順には、完成時のノードツリー（名前・種類・親子）をテキスト図で添える（2026-12-06 ユーザー要望）。Cline 手順12・15・17〜25は完了。本体は完成（Phaser 版と同等の機能。BGM はゲーム中のみに見直した）。残るのは追加分（手順26・27）と「6.5 次の候補」。Cline はプロンプトごとに「＋ New Task」し、プロンプトへ `write_to_file は使わない` と書く。
 
 | 手順 | 担当（ユーザー/Cline） | 内容 | 完了条件 | 状態 |
 |---|---|---|---|---|
@@ -681,7 +681,7 @@ extends Node
 
 ### 6.3 Cline の実装手順（本体）
 
-Cline 手順12・15・17〜24は完了。次は手順25（BGM の開始・停止）。これが終わると本体は完成。
+Cline 手順12・15・17〜25は完了。本体は完成（Phaser 版と同等の機能。BGM はゲーム中のみ）。
 
 | 手順 | 担当（ユーザー/Cline） | 内容 | 完了条件 | 状態 |
 |---|---|---|---|---|
@@ -700,18 +700,18 @@ Cline 手順12・15・17〜24は完了。次は手順25（BGM の開始・停止
 | 21a | Cline | `Game.gd` に `_on_player_area_entered(area)` を追加 | 自機が敵に当たるとライフが減り、無敵中は無視する。構文チェック出力あり | 完了（`7ab6716`）。`area.get_parent() == $Enemies and not $Player.is_invincible()` なら敵を消し、`lives -= 1`、`update_ui()`、残ライフがあれば `$Player.start_invincible()` |
 | 21b | Cline | `Game.gd` の `_ready` で `$Player.connect("area_entered", self, "_on_player_area_entered")` | 自機の `area_entered` がつながる。構文チェック出力あり | 完了（`e6afd03`） |
 | 22a | Cline | `GameState.gd` に `var score = 0` を追加 | Game → GameOver の受け渡し用変数がある。構文チェック出力あり | 完了（`d5315db`） |
-| 22b | Cline | `Game.gd` の `_on_player_area_entered` で、ライフ 0 なら `GameState.score = score` して GameOver へ | 3回当たると GameOver に行く。構文チェック出力あり | 完了（`a860008`）。この時点では BGM は止めない（手順25e で足す） |
+| 22b | Cline | `Game.gd` の `_on_player_area_entered` で、ライフ 0 なら `GameState.score = score` して GameOver へ | 3回当たると GameOver に行く。構文チェック出力あり | 完了（`a860008`）。`Bgm.stop_bgm()` は手順25e（`2bc349d`）で追加済み |
 | 22c | Cline | `GameOver.gd` の `_ready` でスコアを表示 | `ScoreLabel` に `GameState.score` が出る。構文チェック出力あり | 完了（`c348264`）。`$ScoreLabel.text = "Score: " + str(GameState.score)` |
 | 22d | Cline | `GameOver.gd` の `_process` でショットボタン（`shoot`）により Title へ戻る | Title に戻り、再開できる。構文チェック出力あり | 完了（`f633d33`）。`change_scene("res://scenes/Title.tscn")` |
-| 23 | Cline | `Bgm.gd` の `_ready` で `$AudioStreamPlayer.play()` | 構文チェック出力あり | 完了（`e61409b`）。いまは Title から鳴り、止まらない（重なりは無い）。仕様を見直し、開始・停止は手順25で直す |
-| 24 | ユーザー | 通しプレイ（移動・長押し連射・敵・背景スクロール・スコア・ライフ・無敵・BGM・リトライ） | 気づいた不具合を進捗ログに書く。この bot が実ファイルを確認して手順の完了を更新 | 完了（2026-12-07）。結果は進捗ログと下記。本体の完成は手順25のあと |
-| 25a | Cline | `Bgm.gd` に `play_bgm()` を追加 | 呼べば BGM が再生される。構文チェック出力あり | 未着手 |
-| 25b | Cline | `Bgm.gd` に `stop_bgm()` を追加 | 呼べば BGM が止まる。構文チェック出力あり | 未着手 |
-| 25c | Cline | `Bgm.gd` の `_ready` 本体を `pass` にする | Title では鳴らない。構文チェック出力あり | 未着手 |
-| 25d | Cline | `Game.gd` の `_ready` で `Bgm.play_bgm()` を呼ぶ | Game 入場で BGM が始まる。構文チェック出力あり | 未着手 |
-| 25e | Cline | `Game.gd` の `_on_player_area_entered` で、ゲームオーバーのシーン切り替え直前に `Bgm.stop_bgm()` を呼ぶ | ゲームオーバーで BGM が止まる。再プレイで重ならない。構文チェック出力あり | 未着手 |
+| 23 | Cline | `Bgm.gd` の `_ready` で `$AudioStreamPlayer.play()` | 構文チェック出力あり | 完了（`e61409b`）。当時は Title から鳴り、止まらなかった。開始・停止は手順25で直し、`_ready` は `7304a45` で `pass` にした |
+| 24 | ユーザー | 通しプレイ（移動・長押し連射・敵・背景スクロール・スコア・ライフ・無敵・BGM・リトライ） | 気づいた不具合を進捗ログに書く。この bot が実ファイルを確認して手順の完了を更新 | 完了（2026-12-07）。BGM 仕様の見直し後、手順25の F5 確認で本体完成 |
+| 25a | Cline | `Bgm.gd` に `play_bgm()` を追加 | 呼べば BGM が再生される。構文チェック出力あり | 完了（`14aedd8`）。`$AudioStreamPlayer.play()`。`_ready` の直下に置いた |
+| 25b | Cline | `Bgm.gd` に `stop_bgm()` を追加 | 呼べば BGM が止まる。構文チェック出力あり | 完了（`f360596`）。`$AudioStreamPlayer.stop()` |
+| 25c | Cline | `Bgm.gd` の `_ready` 本体を `pass` にする | Title では鳴らない。構文チェック出力あり | 完了（`7304a45`） |
+| 25d | Cline | `Game.gd` の `_ready` で `Bgm.play_bgm()` を呼ぶ | Game 入場で BGM が始まる。構文チェック出力あり | 完了（`fa608e8`） |
+| 25e | Cline | `Game.gd` の `_on_player_area_entered` で、ゲームオーバーのシーン切り替え直前に `Bgm.stop_bgm()` を呼ぶ | ゲームオーバーで BGM が止まる。再プレイで重ならない。構文チェック出力あり | 完了（`2bc349d`）。`Bgm.stop_bgm()` のあと `GameState.score = score`、`change_scene` |
 
-### 6.4 追加分（手順25で本体が完成したあと。今は着手しない）
+### 6.4 追加分（本体完成後。今は着手しない）
 
 | 手順 | 担当（ユーザー/Cline） | 内容 | 完了条件 | 状態 |
 |---|---|---|---|---|
@@ -772,7 +772,7 @@ powershell -NoProfile -File "C:\Users\dripc\Documents\AI-tools\godot3-check.ps1"
 ## 8. 学びの Godot での注意点
 
 - **当たり判定と scale**: Godot では CollisionShape2D の大きさは「今のノード空間の単位」。Sprite に scale 0.0625 を掛けた子に、表示ピクセル（12.8）で extents を入れると判定が極小になる。逆に、スケールしていない親に 512 基準（204.8）を入れると判定が画面より大きい。**CollisionShape2D はスケール済み Sprite の子にせず、Area2D の直子（Sprite の兄弟）にし、extents は表示サイズ 32 の 80% である 25.6 の半分（12.8）** で入れる。Cline には「元画像 512 の半分」を書かない。
-- **BGM とシーン切り替え**: Autoload の AudioStreamPlayer はシーンを跨いでも生き残る（Phaser の `this.sound` と同じ）。手順23の `_ready` で `play()` したため、いまは Title から鳴り続けて止まらない（重なりは無い）。仕様を見直し、Game 入場で開始、ゲームオーバーで停止する（手順25）。
+- **BGM とシーン切り替え**: Autoload の AudioStreamPlayer はシーンを跨いでも生き残る（Phaser の `this.sound` と同じ）。手順23の `_ready` で `play()` すると Title から鳴り続けて止まらない。手順25で、Game 入場の `Bgm.play_bgm()` とゲームオーバー直前の `Bgm.stop_bgm()` に直し、`_ready` は `pass` にした。F5 で Title は無音、Game で開始、ゲームオーバーで停止、再プレイでも1本だけ先頭から鳴ることを確認した。
 - **加算ブレンドとアルファ無し PNG**: player / enemy は 24bpp でアルファが無い。黒い余白は、ユーザーがエディタで CanvasItemMaterial の Blend Mode を Add にして消す。Cline はマテリアルをコードや `.tscn` で作らない。
 - **1関数ずつ直す**: Phaser 版 bak は関数をまたいだ編集で GameScene が壊れている。Cline は関数をまたいで `replace_in_file` しない。編集前に必ず読む。
 - **背景スクロールの置き場所**: Phaser 現行はスクロール更新が被弾処理に入っていた。Godot では `scroll_background`（毎フレーム）に置く。被弾関数に書かない。
@@ -796,6 +796,10 @@ Godot 3.6 × ローカル LLM（Ollama `gpt-oss:20b` + Cline）で本体を進�
 - **Cline が `write_to_file` でファイル全体を書き直した**: 対策は、プロンプトごとに新しい Cline タスク（＋ New Task）を始め、`write_to_file` を禁止すること（手順19のときと同じ）。
 - **ルールファイルの整理**: `godot3-shooting.md` を 13KB から 5KB に縮めた。3項目の報告テンプレート（【変えた関数】【チェック出力】【結果】）を先頭と末尾に置いた。バックアップは `C:\Users\dripc\Documents\AI-tools\rules-backup`。
 - **効果**: プロンプトごとに新しいタスクを始め、各プロンプトの末尾に報告テンプレートを置くと、`gpt-oss:20b` の正確さがはっきり上がった。
+- **手順25a〜25e は5本とも初回で通った**: いずれもプロンプトごとに新しいタスクを始めた。
+- **挿入位置は「ファイルの末尾」より「X の直下」が良い**: 手順25a では、末尾指定ではなく「`_ready` の直下」としたところ、関数は末尾ではなく `_ready` の下に置かれた。
+- **同じ行が2か所あるときは、検索文字列に `func` 行を含める**: そうすると、誤った方を触れずに済む。
+- **Autoload の呼び出しには `$` を付けない、と明示する**: 以前の `$GameState` ミスを、この指定で防げた。
 
 ---
 
@@ -815,5 +819,6 @@ Godot 3.6 × ローカル LLM（Ollama `gpt-oss:20b` + Cline）で本体を進�
 | 2026-12-06 22:36 | 実ファイル確認。手順17完了: `Game.gd` に `var BulletScene = preload("res://scenes/Bullet.tscn")`、`fire_bullet()`（`$Player.position + Vector2(0, -16)` を `$Bullets` に追加）、`export var fire_interval = 0.15`、`var fire_cooldown = 0.0`、`try_fire(delta)`（cooldown と `Input.is_action_pressed("shoot")`）。手順18完了: `export var scroll_speed = 60.0`、`scroll_background(delta)`（`$Background.scroll_offset.y += scroll_speed * delta`）、`_process` は `try_fire(delta)` のあと `scroll_background(delta)`。テンプレートコメント `# Called every frame...` は `_process` 直上にあり、手順15時点の取り残しは解消。**Cline のミス（動作は問題なし、構文チェック OK=1）**: (1) 入れてない空行を「入れた」と報告した。(2) 次のプロンプトで `spawn_enemy()` をファイル末尾へ移し（関数順が変わり、スペース1つの空行も残った）、「すべてそのまま残した」と書いた。チェック出力は貼らず要約した。予防ルール「関数を移動しない / 報告は差分どおりに書く」を `godot3-shooting.md` に追記（バックアップ `.bak3`）。次は手順19を3プロンプトに分割: (a) 作業中=`var score = 0`、`var lives = 3`、`update_ui()`（`$UI/ScoreLabel.text` と `$UI/LivesLabel.text`）(b) `_on_enemy_area_entered(area, enemy)` で `area.get_parent() == $Bullets` (c) `spawn_enemy` 内で `connect`（binds `[enemy]`）。 |
 | 2026-12-06 23:32 | 実ファイル確認。手順19完了（(a)(b)(c)）。`spawn_enemy` で `enemy.connect("area_entered", self, "_on_enemy_area_entered", [enemy])`。`_on_enemy_area_entered` は `area.get_parent() == $Bullets` なら両方 `queue_free()`、`score += 100`、`update_ui()`。ユーザーが F5 でスコアが 100 ずつ増えることを確認。**Cline のミス**: connect のプロンプトで、既存の「ファイル全体を書き直さない」ルールがあるのに `write_to_file` で `Game.gd` を丸ごと作り直した。中身は正しかったが、空行が詰まり、改行が CRLF になった。チェック出力はまた SUMMARY だけを貼った。新しいルールは足さず、対策はプロンプトごとに Cline の「＋ New Task」（長い会話で `gpt-oss:20b` がルールを落とすため）と、プロンプトへ `write_to_file は使わない` と書くこと。Git: 公開リポジトリ https://github.com/teamoo24/shooting-godot を 2026-12-06 に作成し `master` へ push。`.gitignore` は `*.bak` を無視。方針は、確認済みの Cline 手順のたびにこの bot がコミットして push する。記録済みコミットは `8a21003`（手順19まで）と `5a5f6ae`（手順19完了、エディタが末尾改行を追加）。次は手順20a（作業中、プロンプト送信済み）: `Player.gd` に `var invincible = false` と `is_invincible()`。20b は `start_invincible()`（2秒、alpha 0.3、`yield`）。 |
 | 2026-12-07 01:11 | 手順20b〜24完了を記録。コミット: `bb7f869`（20a）、`cf05d54`（20b）、`77de08e`（`is_invincible` の字下げをタブへ）、`7ab6716`（21a）、`e6afd03`（21b）、`d5315db`（22a）、`a860008`（22b）、`c348264`（22c）、`f633d33`（22d）、`e61409b`（23: `Bgm.gd` の `_ready` で `$AudioStreamPlayer.play()`）。ユーザーが 2026-12-07 に通しプレイし、次を確認した: 被弾でライフが減る、2秒間点滅して無敵、自機の弾は自機に当たらない、Title → Game → GameOver → Title のループが動きスコアとライフはリセットされる。BGM はシーンを跨いでも重ならずループする（Bgm Autoload、Autoplay オフ、mp3 import は `loop=true`）が、いまは Title から鳴り続けて止まらない。仕様を見直し、Game 入場で開始、ゲームオーバーで停止する（新しい手順25a〜25e、未着手）。本体の完成は手順25のあととする。学びとトラブルは 9節へ。次の候補は LLM 実験用 README（任意）と、先送りしたフォントサイズ。難易度アップと爆発は手順26・27（追加分）に繰り下げ。 |
+| 2026-12-07 01:28 | 手順25完了。コミット: `14aedd8`（25a `play_bgm`）、`f360596`（25b `stop_bgm`）、`7304a45`（25c `_ready` を `pass`）、`fa608e8`（25d `Game._ready` で `Bgm.play_bgm()`）、`2bc349d`（25e ゲームオーバー直前に `Bgm.stop_bgm()`）。ユーザーが F5 で確認: Title は無音、Game 入場で BGM が始まり、ゲームオーバーで止まり、2回目も1本だけ先頭から鳴る。本体は完成（Phaser 版と同等の機能。BGM はゲーム中のみに見直した）。学び: 25a〜25e はプロンプトごとに New Task し、5本とも初回で通った。「ファイルの末尾」より「X の直下」が良く、25a の関数は `_ready` の下に置かれた。同じ行が2か所あるときは検索に `func` 行を含める。Autoload 呼び出しに `$` を付けない、と書いたことで以前の `$GameState` ミスを防げた。 |
 
 以後、ユーザーが「終わった」と言った手順、実ファイルの確認結果、ルールに足した予防（足す前にルールをバックアップすること）をここに追記する。
