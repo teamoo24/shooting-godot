@@ -31,3 +31,12 @@ func _process(delta):
 
 func is_invincible():
     return invincible
+
+func start_invincible():
+	invincible = true
+	for i in range(10):
+		$Sprite.modulate.a = 0.3
+		yield(get_tree().create_timer(0.1), "timeout")
+		$Sprite.modulate.a = 1.0
+		yield(get_tree().create_timer(0.1), "timeout")
+	invincible = false
