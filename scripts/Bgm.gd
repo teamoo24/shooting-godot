@@ -13,6 +13,9 @@ func _ready():
 func play_bgm():
 	$AudioStreamPlayer.play()
 
+func stop_bgm():
+	$AudioStreamPlayer.stop()
+
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 #func _process(delta):
