@@ -1,6 +1,7 @@
 extends Area2D
 
 export var speed = 300.0
+var invincible = false
 
 
 # Declare member variables here. Examples:
@@ -27,3 +28,6 @@ func _process(delta):
 	position += dir * speed * delta
 	position.x = clamp(position.x, 12.8, 467.2)
 	position.y = clamp(position.y, 12.8, 707.2)
+
+func is_invincible():
+    return invincible
