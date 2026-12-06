@@ -10,6 +10,9 @@ extends Node
 func _ready():
 	$AudioStreamPlayer.play()
 
+func play_bgm():
+	$AudioStreamPlayer.play()
+
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 #func _process(delta):
