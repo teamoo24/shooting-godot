@@ -18,6 +18,7 @@ func _ready():
 	$SpawnTimer.connect("timeout", self, "spawn_enemy")
 	$SpawnTimer.start()
 	$Player.connect("area_entered", self, "_on_player_area_entered")
+	Bgm.play_bgm()
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta):
