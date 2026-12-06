@@ -1,5 +1,7 @@
 extends Node
 
+var score = 0
+
 
 # Declare member variables here. Examples:
 # var a = 2
