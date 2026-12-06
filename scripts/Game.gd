@@ -62,3 +62,6 @@ func _on_player_area_entered(area):
 		update_ui()
 		if lives > 0:
 			$Player.start_invincible()
+		else:
+			GameState.score = score
+			get_tree().change_scene("res://scenes/GameOver.tscn")
