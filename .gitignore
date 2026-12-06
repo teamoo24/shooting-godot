@@ -1,0 +1,20 @@
+# Godot 3
+.import/
+export.cfg
+export_presets.cfg
+*.translation
+
+# Mono / export leftovers (not used in this project, but ignore if created)
+.mono/
+data_*/
+mono_crash.*.json
+*.apk
+*.aab
+*.ipa
+*.pck
+*.zip
+
+# OS
+Thumbs.db
+Desktop.ini
+.DS_Store
