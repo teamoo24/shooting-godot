@@ -53,3 +53,11 @@ func _on_enemy_area_entered(area, enemy):
 		enemy.queue_free()
 		score += 100
 		update_ui()
+
+func _on_player_area_entered(area):
+	if area.get_parent() == $Enemies and not $Player.is_invincible():
+		area.queue_free()
+		lives -= 1
+		update_ui()
+		if lives > 0:
+			$Player.start_invincible()
