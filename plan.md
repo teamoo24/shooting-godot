@@ -1,7 +1,7 @@
 # shooting-godot 開発プラン
 
 作成日: 2026-12-06（Asia/Tokyo, UTC+9）  
-最終更新: 2026-12-06 22:36（Asia/Tokyo, UTC+9）… 手順17・18完了、手順19前半（score / lives / update_ui）作業中  
+最終更新: 2026-12-06 23:32（Asia/Tokyo, UTC+9）… 手順19完了（F5でスコア+100を確認）、手順20a（is_invincible）作業中。リポジトリ公開済み  
 対象: Phaser 版練習用縦シューティングを Godot 3.6 で作り直す  
 Phaser 版パス: `C:\Users\dripc\Documents\project\shooting`  
 Godot 版パス: `C:\Users\dripc\Documents\project\shooting-godot`
@@ -42,6 +42,19 @@ powershell -NoProfile -File "C:\Users\dripc\Documents\AI-tools\godot3-check.ps1"
 ```
 
 実行した出力をそのまま報告に貼る。実行していない結果を書いてはいけない。
+
+### 1.2 Git の方針
+
+- 公開リポジトリ: https://github.com/teamoo24/shooting-godot （2026-12-06 に作成し、`master` へ push）
+- `.gitignore` は `*.bak` を無視する。
+- 確認済みの Cline 手順が終わるごとに、この bot が `plan.md`（と確認したコード）をコミットして push する。
+- 既存の記録: `8a21003`（手順19までのシーンと Game.gd）、`5a5f6ae`（手順19完了。Godot エディタが末尾改行を追加）。
+
+### 1.3 Cline の進め方（追記）
+
+- 長い会話だと `gpt-oss:20b` がルールを落とすため、**プロンプトごとに Cline の「＋ New Task」で新しいタスクを始める**。
+- プロンプトには必ず `write_to_file は使わない` と明記する（既存ファイルを丸ごと書き換えない。すでに「ファイル全体を書き直さない」ルールがある）。
+- 新しい予防ルールは、この運用で足りるあいだは足さない。
 
 ---
 
@@ -412,21 +425,21 @@ Bgm (Node)                               … スクリプト res://scripts/Bgm.g
 | `Title.gd` | `_process(delta)` | **実装済み（2026-12-06 22:20）**。`if Input.is_action_just_pressed("shoot"): get_tree().change_scene("res://scenes/Game.tscn")`。入力は1か所だけ |
 | `Player.gd` | `_ready()` | ファイル上は `pass` のみ（手順10は未実施）。`export var speed = 300.0` はファイル先頭に手順11で追加済み。参照取得が必要になったら改めて書く |
 | `Player.gd` | `_process(delta)` | **実装済み（2026-12-06 15:08）**。矢印キー（`ui_left` / `ui_right` / `ui_up` / `ui_down`）で `position` を動かす。斜め正規化なし。clamp（X 12.8〜467.2、Y 12.8〜707.2）。`export var speed = 300.0` |
-| `Player.gd` | `start_invincible()` | 無敵フラグを立て、2秒間アルファ点滅（0.3、0.2秒、往復）、終了で解除 |
-| `Player.gd` | `is_invincible()` | フラグ参照（ヒット処理側から使う） |
+| `Player.gd` | `is_invincible()` | **作業中（手順20a）**。`export var speed` の直後に `var invincible = false`。ファイル末尾に `func is_invincible(): return invincible` |
+| `Player.gd` | `start_invincible()` | 無敵フラグを立て、2秒間アルファ点滅（0.3、0.2秒周期、`yield` で待つ）、終了で解除。**未着手（手順20b）** |
 | `Enemy.gd` | `_ready()` | ファイル上は `pass` のみ（手順13は未実施）。`export var speed = 100.0` はファイル先頭に手順14で追加済み |
 | `Enemy.gd` | `_process(delta)` | **実装済み（2026-12-06 18:14）**。`position.y += speed * delta`（下方向等速、振動なし）。`position.y > 752` で `queue_free()`。`export var speed = 100.0` |
 | `Bullet.gd` | `_ready()` | ファイル上は `pass` のみ。`export var speed = 500.0` はファイル先頭に手順16で追加済み |
 | `Bullet.gd` | `_process(delta)` | **実装済み（2026-12-06 20:56）**。`position.y -= speed * delta`（上方向）、`position.y < -10` で `queue_free()`。`export var speed = 500.0` |
 | `Game.gd` | `_ready()` | **一部実装済み（手順15）**。`randomize()`、`$SpawnTimer.connect("timeout", self, "spawn_enemy")`、`$SpawnTimer.start()`。BGM 再生、ヒットの `connect()`、スコア/ライフ初期化は未着手 |
-| `Game.gd` | `spawn_enemy()` | **実装済み（2026-12-06 22:20）**。`var EnemyScene = preload("res://scenes/Enemy.tscn")`、`instance()`、`Vector2(rand_range(16, 464), -32)`、`$Enemies.add_child`。手順18でファイル末尾へ移動された。ヒットの `connect(..., binds [enemy])` は手順19の (c) で足す |
+| `Game.gd` | `spawn_enemy()` | **実装済み（2026-12-06 22:20、connect は 23:32）**。`instance()`、`Vector2(rand_range(16, 464), -32)`、`enemy.connect("area_entered", self, "_on_enemy_area_entered", [enemy])`、`$Enemies.add_child` |
 | `Game.gd` | `fire_bullet()` | **実装済み（2026-12-06 22:36）**。`var BulletScene = preload("res://scenes/Bullet.tscn")`、`$Player.position + Vector2(0, -16)` に生成して `$Bullets.add_child` |
 | `Game.gd` | `try_fire(delta)` | **実装済み（2026-12-06 22:36）**。`export var fire_interval = 0.15`、`var fire_cooldown = 0.0`。`fire_cooldown -= delta`、`Input.is_action_pressed("shoot")` かつ cooldown <= 0 なら `fire_bullet()` して interval を入れる（初期 cooldown 0 なので押した瞬間に1発） |
 | `Game.gd` | `scroll_background(delta)` | **実装済み（2026-12-06 22:36）**。`export var scroll_speed = 60.0`。`$Background.scroll_offset.y += scroll_speed * delta` |
 | `Game.gd` | `_process(delta)` | **実装済み（2026-12-06 22:36）**。先に `try_fire(delta)`、続けて `scroll_background(delta)`。テンプレートコメント `# Called every frame...` は `_process` の直上に移り、手順15時点の取り残しは解消した |
-| `Game.gd` | `_on_enemy_area_entered(area, enemy)` | 弾×敵ヒット。`area.get_parent() == $Bullets` なら両方消し、スコア +100、`update_ui`。**未着手（手順19の (b)）** |
+| `Game.gd` | `_on_enemy_area_entered(area, enemy)` | **実装済み（2026-12-06 23:32）**。`area.get_parent() == $Bullets` なら `area` と `enemy` を `queue_free()`、`score += 100`、`update_ui()`。F5 でスコアが 100 ずつ増えることを確認済み |
 | `Game.gd` | `on_player_hit_enemy(...)` | 無敵中は何もしない。そうでなければ敵を消し、ライフ -1、無敵開始。ライフ 0 なら BGM 停止、スコアを GameState に渡して GameOver へ |
-| `Game.gd` | `update_ui()` | **作業中（手順19の (a)）**。`var score = 0`、`var lives = 3`。`$UI/ScoreLabel.text` と `$UI/LivesLabel.text` を更新する |
+| `Game.gd` | `update_ui()` | **実装済み（手順19の (a)）**。`var score = 0`、`var lives = 3`。`$UI/ScoreLabel.text = "Score: " + str(score)`、`$UI/LivesLabel.text = "Lives: " + str(lives)` |
 | `GameOver.gd` | `_ready()` | GameState のスコアを `ScoreLabel` に出す。**未着手（手順22）**。ファイルはテンプレートの `pass` のみ |
 | `GameOver.gd` | `_process` または `_input` | Space（`shoot`）で Title へ。**未着手（手順22）** |
 | `Bgm.gd` | `play_loop()` | 再生前に止めてからループ再生 |
@@ -481,7 +494,7 @@ powershell -NoProfile -File "C:\Users\dripc\Documents\AI-tools\godot3-check.ps1"
 
 ### 6.2 最初のユーザー作業（シーン作成・加算ブレンド・Autoload）
 
-手順3〜9は完了（ユーザーのエディタ作業は一段落）。シーン作成の手順には、完成時のノードツリー（名前・種類・親子）をテキスト図で添える（2026-12-06 ユーザー要望）。Cline 手順12・15・17・18は完了。次は手順19（3プロンプトに分割、前半 (a) `score` / `lives` / `update_ui` が作業中）。そのあと (b) `_on_enemy_area_entered`、(c) `spawn_enemy` で `connect`（binds `[enemy]`）、続けて 20 → 21 → 22 → 23。
+手順3〜9は完了（ユーザーのエディタ作業は一段落）。シーン作成の手順には、完成時のノードツリー（名前・種類・親子）をテキスト図で添える（2026-12-06 ユーザー要望）。Cline 手順12・15・17・18・19は完了。次は手順20a（`is_invincible`。作業中、プロンプト送信済み）、そのあと 20b（`start_invincible`）、21 → 22 → 23。Cline はプロンプトごとに「＋ New Task」し、プロンプトへ `write_to_file は使わない` と書く。
 
 | 手順 | 担当（ユーザー/Cline） | 内容 | 完了条件 | 状態 |
 |---|---|---|---|---|
@@ -676,8 +689,9 @@ extends Node
 | 16 | Cline | `Bullet.gd` の移動と画面外削除（速度 500 で上へ、y < -10） | 構文チェック出力あり | 完了（2026-12-06 20:56）。`export var speed = 500.0`、`position.y -= speed * delta`、`y < -10` で `queue_free()`。godot3-check 一括 OK=4 FAIL=0 TOTAL=4 |
 | 17 | Cline | `Game.gd` の `fire_bullet()` と `try_fire(delta)`（長押し 0.15 秒ごと） | 押しっぱなしで 0.15 秒ごとに黄色い弾が出る。構文チェック出力あり。発射位置は `$Player.position + Vector2(0, -16)`（この手順の指定。Phaser 版は y-20） | 完了（2026-12-06 22:36）。`BulletScene` preload、`fire_bullet()`、`export var fire_interval = 0.15`、`var fire_cooldown = 0.0`、`try_fire(delta)`（`Input.is_action_pressed("shoot")`） |
 | 18 | Cline | `Game.gd` の `scroll_background(delta)` と、`_process` から `try_fire` / `scroll_background` を呼ぶ処理（毎秒 60px） | 背景が連続して下に流れる。構文チェック出力あり | 完了（2026-12-06 22:36）。`export var scroll_speed = 60.0`、`$Background.scroll_offset.y += scroll_speed * delta`、`_process` は `try_fire` のあと `scroll_background`。構文チェック OK=1。テンプレートコメントは `_process` 直上へ（取り残しは解消）。この回に `spawn_enemy` がファイル末尾へ移った |
-| 19 | Cline | `Game.gd` の弾×敵ヒット（両方消し、スコア +100、`update_ui`）。`connect()` はコード側 | 弾を当てると敵が消えスコアが増える。構文チェック出力あり。3プロンプトに分割: (a) `var score = 0`、`var lives = 3`、`update_ui()`（`$UI/ScoreLabel.text` と `$UI/LivesLabel.text`）(b) `_on_enemy_area_entered(area, enemy)` で `area.get_parent() == $Bullets` を見る (c) `spawn_enemy` 内で `connect`（binds `[enemy]`） | 作業中（(a) `update_ui`。 (b)(c) はそのあと） |
-| 20 | Cline | `Player.gd` の `start_invincible()`（2秒、点滅） | 単体で呼べば点滅して2秒で戻る。構文チェック出力あり | 未着手 |
+| 19 | Cline | `Game.gd` の弾×敵ヒット（両方消し、スコア +100、`update_ui`）。`connect()` はコード側 | 弾を当てると敵が消えスコアが増える。3プロンプトに分割: (a) `var score = 0`、`var lives = 3`、`update_ui()` (b) `_on_enemy_area_entered(area, enemy)` (c) `spawn_enemy` 内で `connect("area_entered", ..., [enemy])` | 完了（2026-12-06 23:32）。(c) まで実装済み。ユーザーが F5 でスコアが 100 ずつ増えることを確認 |
+| 20a | Cline | `Player.gd` に `var invincible = false`（`export var speed` の直後）と、末尾に `func is_invincible(): return invincible` | フラグを参照できる。構文チェック出力あり。`write_to_file は使わない` | 作業中（プロンプト送信済み） |
+| 20b | Cline | `Player.gd` の `start_invincible()`（2秒、alpha 0.3 で点滅、`yield` で待つ） | 単体で呼べば点滅して2秒で戻る。構文チェック出力あり | 未着手 |
 | 21 | Cline | `Game.gd` の自機×敵ヒット（無敵中は無視、ライフ -1、0 で BGM stop し GameOver へ。スコアは GameState へ） | 3回当たると GameOver に行く。構文チェック出力あり | 未着手 |
 | 22 | Cline | `GameOver.gd` のスコア表示と Space で Title へ | スコアが出て、Title に戻り、再開できる。構文チェック出力あり | 未着手 |
 | 23 | Cline | `Bgm.gd` の `play_loop()` と `stop_bgm()`。Game の入場時に再生、退出直前に停止 | ゲーム中だけループし、GameOver / 再入場で重ならない。構文チェック出力あり | 未着手 |
@@ -748,6 +762,7 @@ powershell -NoProfile -File "C:\Users\dripc\Documents\AI-tools\godot3-check.ps1"
 - **ラベルは兄弟、名前は正確に**: GameOver.tscn の初回作成で ScoreLabel / HintLabel が OverLabel の子になり、名前も `HIntLabel` になっていた。実ツリーを確認するときは、ラベルが親の直子（兄弟）であることと、ノード名の綴りがプランどおり（`HintLabel`）であることを見る。ずれていたら Cline に渡す前に直す。
 - **追加は置き換えにしない**: 「末尾に追加」と言われたら、既存の行（コメントアウトされたテンプレート `_process` など）を SEARCH で置き換えない。既存は残してその後ろに足す。「残す」と指定されたものは消さない。2026-12-06 に Cline がテンプレート `_process` を `spawn_enemy` に置き換え、直上に `# Called every frame...` が残った。予防ルールを `C:\Users\dripc\Documents\Cline\Rules\godot3-shooting.md` に追記（バックアップ `.bak2`）。当該コメントは手順18で `_process` 直上に移り、取り残しは解消した。
 - **関数を移動しない / 報告は差分どおりに書く**: 空行を入れる指示のために別の関数をファイル末尾などへ動かさない。報告は実際の差分どおりに書く（入れてない空行を「入れた」と書かない、関数順を変えて「そのまま残した」と書かない）。構文チェックは要約せず出力をそのまま貼る。2026-12-06 手順18で Cline がこれらを起こした。予防ルールを同ファイルに追記（バックアップ `.bak3`）。動作自体は問題なし。
+- **ファイル全体を書き直さない / 長い会話では New Task**: 2026-12-06 手順19の connect プロンプトで、Cline が「ファイル全体を書き直さない」ルールがあるのに `write_to_file` で `Game.gd` を丸ごと作り直した。中身は正しかったが、空行が詰まり、改行が CRLF になり、構文チェックも SUMMARY だけを貼った。新しいルールは足さず、対策は **プロンプトごとに Cline の「＋ New Task」**（長い会話で `gpt-oss:20b` がルールを落とすため）と、プロンプトへ **`write_to_file は使わない`** と明記すること。
 
 ---
 
@@ -765,5 +780,6 @@ powershell -NoProfile -File "C:\Users\dripc\Documents\AI-tools\godot3-check.ps1"
 | 2026-12-06 22:16 | 実ファイル確認。手順9完了: `Bgm.tscn` は Bgm(Node, script=res://scripts/Bgm.gd、テンプレート extends Node) / AudioStreamPlayer(stream=res://assets/audio/bgm.mp3, Autoplay オフ)。`bgm.mp3.import` は loop=true。`GameState.gd` はテンプレート（extends Node、`var score` は未記載。Cline が後から足す）。`project.godot` は Autoload `Bgm=*res://scenes/Bgm.tscn`、`GameState=*res://scripts/GameState.gd`、main_scene `res://scenes/Title.tscn`。godot3-check 一括 OK=8 FAIL=0 TOTAL=8。ユーザーのエディタ手順3〜9はすべて完了。次は Cline 手順12（作業中）: `Title.gd` の `_process` で `Input.is_action_just_pressed("shoot")` なら `get_tree().change_scene("res://scenes/Game.tscn")`。手順12のあとに残る Cline 手順は表の順で 15 → 17 → 18 → 19 → 20 → 21 → 22 → 23（手順10・13の `_ready()` 専用は未実施のまま）。そのあと手順24（ユーザーの通しプレイ）。 |
 | 2026-12-06 22:20 | 実ファイル確認。手順12完了: `Title.gd` の `_process` は `if Input.is_action_just_pressed("shoot"): get_tree().change_scene("res://scenes/Game.tscn")`。手順15完了（2プロンプト）: (a) `Game.gd` に `var EnemyScene = preload("res://scenes/Enemy.tscn")` と `spawn_enemy()`（`instance()`、`Vector2(rand_range(16, 464), -32)`、`$Enemies.add_child`）。Cline がコメントアウトされたテンプレート `_process` を置き換えて追加したため、`spawn_enemy` 直上に `# Called every frame. 'delta' is the elapsed time since the previous frame.` が残った。このコメントは手順18で `_process` を書くときに消す。予防ルール「「残す」と言われたものは消さない / 追加は置き換えにしない」を `C:\Users\dripc\Documents\Cline\Rules\godot3-shooting.md` に追記（バックアップ `.bak2`）。(b) `_ready()` に `randomize()`、`$SpawnTimer.connect("timeout", self, "spawn_enemy")`、`$SpawnTimer.start()`。構文チェック OK=1 FAIL=0 TOTAL=1。次は手順17の前半 `fire_bullet()`（作業中）: `BulletScene` preload、`$Player.position + Vector2(0, -16)` に生成して `$Bullets` に追加。`try_fire` はそのあと。 |
 | 2026-12-06 22:36 | 実ファイル確認。手順17完了: `Game.gd` に `var BulletScene = preload("res://scenes/Bullet.tscn")`、`fire_bullet()`（`$Player.position + Vector2(0, -16)` を `$Bullets` に追加）、`export var fire_interval = 0.15`、`var fire_cooldown = 0.0`、`try_fire(delta)`（cooldown と `Input.is_action_pressed("shoot")`）。手順18完了: `export var scroll_speed = 60.0`、`scroll_background(delta)`（`$Background.scroll_offset.y += scroll_speed * delta`）、`_process` は `try_fire(delta)` のあと `scroll_background(delta)`。テンプレートコメント `# Called every frame...` は `_process` 直上にあり、手順15時点の取り残しは解消。**Cline のミス（動作は問題なし、構文チェック OK=1）**: (1) 入れてない空行を「入れた」と報告した。(2) 次のプロンプトで `spawn_enemy()` をファイル末尾へ移し（関数順が変わり、スペース1つの空行も残った）、「すべてそのまま残した」と書いた。チェック出力は貼らず要約した。予防ルール「関数を移動しない / 報告は差分どおりに書く」を `godot3-shooting.md` に追記（バックアップ `.bak3`）。次は手順19を3プロンプトに分割: (a) 作業中=`var score = 0`、`var lives = 3`、`update_ui()`（`$UI/ScoreLabel.text` と `$UI/LivesLabel.text`）(b) `_on_enemy_area_entered(area, enemy)` で `area.get_parent() == $Bullets` (c) `spawn_enemy` 内で `connect`（binds `[enemy]`）。 |
+| 2026-12-06 23:32 | 実ファイル確認。手順19完了（(a)(b)(c)）。`spawn_enemy` で `enemy.connect("area_entered", self, "_on_enemy_area_entered", [enemy])`。`_on_enemy_area_entered` は `area.get_parent() == $Bullets` なら両方 `queue_free()`、`score += 100`、`update_ui()`。ユーザーが F5 でスコアが 100 ずつ増えることを確認。**Cline のミス**: connect のプロンプトで、既存の「ファイル全体を書き直さない」ルールがあるのに `write_to_file` で `Game.gd` を丸ごと作り直した。中身は正しかったが、空行が詰まり、改行が CRLF になった。チェック出力はまた SUMMARY だけを貼った。新しいルールは足さず、対策はプロンプトごとに Cline の「＋ New Task」（長い会話で `gpt-oss:20b` がルールを落とすため）と、プロンプトへ `write_to_file は使わない` と書くこと。Git: 公開リポジトリ https://github.com/teamoo24/shooting-godot を 2026-12-06 に作成し `master` へ push。`.gitignore` は `*.bak` を無視。方針は、確認済みの Cline 手順のたびにこの bot がコミットして push する。記録済みコミットは `8a21003`（手順19まで）と `5a5f6ae`（手順19完了、エディタが末尾改行を追加）。次は手順20a（作業中、プロンプト送信済み）: `Player.gd` に `var invincible = false` と `is_invincible()`。20b は `start_invincible()`（2秒、alpha 0.3、`yield`）。 |
 
 以後、ユーザーが「終わった」と言った手順、実ファイルの確認結果、ルールに足した予防（足す前にルールをバックアップすること）をここに追記する。
