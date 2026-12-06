@@ -30,7 +30,7 @@ func _process(delta):
 	position.y = clamp(position.y, 12.8, 707.2)
 
 func is_invincible():
-    return invincible
+	return invincible
 
 func start_invincible():
 	invincible = true
